@@ -4,8 +4,8 @@
   <img src="https://img.shields.io/badge/python-3.8%2B-ffbd2e?style=flat-square" alt="Python 3.8+">
   <img src="https://img.shields.io/badge/interface-CLI-39d353?style=flat-square" alt="CLI Tool">
   <img src="https://img.shields.io/badge/mode-Reflected%20%7C%20Stored%20%7C%20DOM-e3b341?style=flat-square" alt="Modes">
-  <img src="https://img.shields.io/badge/Playwright-opsional-8b949e?style=flat-square" alt="Playwright opsional">
-  <img src="https://img.shields.io/badge/pemakaian-hanya%20pengujian%20berizin-ff5f56?style=flat-square" alt="Hanya untuk pengujian berizin">
+  <img src="https://img.shields.io/badge/Playwright-optional-8b949e?style=flat-square" alt="Playwright optional">
+  <img src="https://img.shields.io/badge/usage-authorized%20testing%20only-ff5f56?style=flat-square" alt="For authorized testing only">
 </p>
 
 <p align="center">
