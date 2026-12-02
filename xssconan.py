@@ -935,6 +935,8 @@ def main():
                 "  Opens the URL with the payload in a param + #fragment.\n"
                 "  Detects alert() & console errors.\n"
                 "  Requires: pip install playwright && python -m playwright install chromium\n\n"
+                "[bold yellow]4. Official Repo Github[/]\n"
+                "  https://github.com/securityprojects99/XSSConan\n\n"
                 "[bold red]Use responsibly![/]"
             )
             console.print(Panel(about, title="[bold cyan]ABOUT[/]",

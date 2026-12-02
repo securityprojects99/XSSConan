@@ -44,84 +44,156 @@ CLI interaktif berbasis Python untuk membantu pengujian kerentanan **Cross-Site 
 ## Requirements
 
 - Python 3.8+
-- Dependensi wajib:
-  ```
-  requests
-  rich
-  InquirerPy
-  ```
+- Dependensi wajib (tercantum di `requirements.txt`):
+```
+requests
+rich
+InquirerPy
+```
 - Dependensi opsional (hanya untuk mode DOM XSS):
-  ```
-  playwright
-  ```
+```
+playwright
+```
   lalu instal browser-nya:
   ```bash
   python -m playwright install chromium
-  ```
-  > Di Termux, instalasi Chromium bisa berat/gagal. Jika demikian, jalankan mode DOM di PC/VPS.
+```
 
-## Instalasi
+Di Termux, instalasi Chromium bisa berat/gagal. Jika demikian, jalankan mode DOM di PC/VPS.
+
+Instalasi
+
+Setup cepat (disarankan)
+
+1. Clone repository dan masuk ke foldernya:
+   ```bash
+   git clone https://github.com/securityprojects99/XSSConan.git
+   cd XSSConan
+   ```
+2. Pastikan xssconan.py, requirements.txt, dan setup.py ada di folder yang sama.
+3. Jalankan installer:
+   ```bash
+   python setup.py
+   ```
+   Installer akan:
+   · Menginstal dependensi dari requirements.txt ke Python global.
+   · Jika gagal, otomatis membuat .venv/ dan menginstal di dalamnya.
+   · Menambahkan alias xssconan ke ~/.bashrc / ~/.zshrc (sesuai $SHELL).
+4. Aktifkan alias (sekali saja):
+   ```bash
+   source ~/.bashrc      # atau ~/.zshrc
+   ```
+   Atau cukup buka terminal baru.
+5. Jalankan dari mana saja:
+   ```bash
+   xssconan
+   ```
+
+Instal manual (alternatif)
 
 ```bash
-pip install requests rich InquirerPy
-# opsional, untuk mode DOM:
+git clone https://github.com/securityprojects99/XSSConan.git
+cd XSSConan
+pip install -r requirements.txt
+python xssconan.py
+```
+
+Opsional — mode DOM XSS (Playwright)
+
+```bash
 pip install playwright
 python -m playwright install chromium
 ```
 
-## Cara Menjalankan
+Jika installer memakai venv:
 
 ```bash
-python xssconan.py
+.venv/bin/python -m playwright install chromium
 ```
+
+Cara Menjalankan
+
+```bash
+xssconan
+```
+
+Jika alias belum aktif, jalankan langsung python xssconan.py.
 
 Alur penggunaan:
 
 1. Baca dan setujui peringatan penggunaan (wajib, tool akan keluar jika ditolak).
-2. Pilih **"Start XSS Scan"** dari menu utama.
-3. Pilih salah satu mode: **Reflected**, **Stored**, atau **DOM**.
+2. Pilih "Start XSS Scan" dari menu utama.
+3. Pilih salah satu mode: Reflected, Stored, atau DOM.
 4. Ikuti prompt interaktif sesuai mode yang dipilih (lihat detail di bawah).
 5. Hasil scan ditampilkan dalam tabel beserta ringkasan statusnya.
 
-### Mode Reflected
+Mode Reflected
 
 Input yang diminta:
-- URL target
-- Method (`GET`/`POST`)
-- Nama parameter yang diuji
-- Cookie (opsional)
-- Kategori payload yang ingin dipakai
-- Callback URL / Redirect URL (jika kategori payload membutuhkannya)
 
-Tool akan mengirim tiap payload ke parameter tersebut, lalu mengecek apakah payload muncul kembali di respons dan di konteks apa (misalnya di dalam atribut HTML atau blok `<script>`), sekaligus memberi saran payload breakout.
+· URL target
+· Method (GET/POST)
+· Nama parameter yang diuji
+· Cookie (opsional)
+· Kategori payload yang ingin dipakai
+· Callback URL / Redirect URL (jika kategori payload membutuhkannya)
 
-### Mode Stored
+Tool akan mengirim tiap payload ke parameter tersebut, lalu mengecek apakah payload muncul kembali di respons dan di konteks apa (misalnya di dalam atribut HTML atau blok <script>), sekaligus memberi saran payload breakout.
+
+Mode Stored
 
 Input yang diminta:
-- Submit URL (endpoint yang menyimpan data, misal form komentar)
-- Submit method (`POST`/`GET`) dan nama field/param
-- Trigger URL (halaman yang menampilkan data tersimpan, misal halaman daftar komentar)
-- Cookie (opsional, untuk sesi)
-- Kategori payload
 
-Alurnya: submit payload ke `submit_url` → tunggu sebentar → GET `trigger_url` → cek apakah payload muncul di halaman trigger.
+· Submit URL (endpoint yang menyimpan data, misal form komentar)
+· Submit method (POST/GET) dan nama field/param
+· Trigger URL (halaman yang menampilkan data tersimpan, misal halaman daftar komentar)
+· Cookie (opsional, untuk sesi)
+· Kategori payload
 
-### Mode DOM
+Alurnya: submit payload ke submit_url → tunggu sebentar → GET trigger_url → cek apakah payload muncul di halaman trigger.
 
-Membutuhkan `playwright` + Chromium terinstal. Input yang diminta:
-- URL target
-- Nama parameter (dipakai juga sebagai `#fragment`)
-- Cookie (opsional)
-- Kategori payload
+Mode DOM
 
-Tiap payload dibuka di browser headless; tool mendengarkan dialog `alert()`/`confirm()`/`prompt()` dan error console untuk mendeteksi eksekusi JavaScript.
+Membutuhkan playwright + Chromium terinstal. Input yang diminta:
 
-## Catatan Callback & Redirect
+· URL target
+· Nama parameter (dipakai juga sebagai #fragment)
+· Cookie (opsional)
+· Kategori payload
+
+Tiap payload dibuka di browser headless; tool mendengarkan dialog alert()/confirm()/prompt() dan error console untuk mendeteksi eksekusi JavaScript.
+
+Catatan Callback & Redirect
 
 Beberapa kategori payload memakai placeholder yang akan digantikan otomatis saat scan:
-- `{CB}` → diganti dengan **Callback URL** yang kamu masukkan (dipakai pada `Cookie Stealer` dan `Keylogger`, biasanya mengarah ke listener/webhook milikmu sendiri seperti Burp Collaborator, webhook.site, atau server sendiri).
-- `{RD}` → diganti dengan **Redirect URL** (dipakai pada kategori `Redirect`).
 
-## Disclaimer
+· {CB} → diganti dengan Callback URL yang kamu masukkan (dipakai pada Cookie Stealer dan Keylogger, biasanya mengarah ke listener/webhook milikmu sendiri seperti Burp Collaborator, webhook.site, atau server sendiri).
+· {RD} → diganti dengan Redirect URL (dipakai pada kategori Redirect).
+
+Uninstall
+
+Hapus blok alias dari ~/.bashrc atau ~/.zshrc:
+
+```bash
+# >>> XSSConan alias >>>
+alias xssconan='...'
+# <<< XSSConan alias <<<
+```
+
+Hapus venv (jika dibuat saat setup):
+
+```bash
+rm -rf .venv
+```
+
+Troubleshooting
+
+Masalah Solusi
+xssconan: command not found Jalankan source ~/.bashrc atau buka terminal baru
+pip install gagal (PEP 668) Setup.py otomatis fallback ke venv — cukup jalankan python setup.py ulang
+Mode DOM error playwright not found pip install playwright && python -m playwright install chromium
+Instal di Termux gagal (Chromium) Jalankan mode DOM di PC/VPS
+
+Disclaimer
 
 Proyek ini dibuat untuk tujuan edukasi dan pengujian keamanan yang sah (misalnya di lingkungan lab sendiri, CTF, atau pentest/bug bounty dengan izin tertulis). Penulis tidak bertanggung jawab atas penyalahgunaan tool ini pada sistem yang bukan milik sendiri atau tanpa izin.

@@ -44,84 +44,160 @@ An interactive Python CLI tool for testing **Cross-Site Scripting (XSS)** vulner
 ## Requirements
 
 - Python 3.8+
-- Required dependencies:
-  ```
-  requests
-  rich
-  InquirerPy
-  ```
+- Core dependencies (listed in `requirements.txt`):
+```
+
+requests
+rich
+InquirerPy
+
+```
 - Optional dependency (DOM XSS mode only):
-  ```
-  playwright
-  ```
+```
+
+playwright
+
+```
   then install the browser:
   ```bash
   python -m playwright install chromium
-  ```
-  > On Termux, installing Chromium can be heavy or fail. If so, run this tool on a PC/VPS for DOM mode instead.
+```
 
-## Installation
+On Termux, installing Chromium can be heavy or fail. If so, run this tool on a PC/VPS for DOM mode instead.
+
+Installation
+
+Quick setup (recommended)
+
+1. Clone the repository and enter the folder:
+   ```bash
+   git clone https://github.com/securityprojects99/XSSConan.git
+   cd XSSConan
+   ```
+2. Make sure xssconan.py, requirements.txt, and setup.py are in the same folder.
+3. Run the installer:
+   ```bash
+   python setup.py
+   ```
+   The installer will:
+   · Install dependencies from requirements.txt into the global Python.
+   · If that fails, automatically create a .venv/ and install inside it.
+   · Add a xssconan alias to ~/.bashrc / ~/.zshrc (based on $SHELL).
+4. Activate the alias (once only):
+   ```bash
+   source ~/.bashrc      # or ~/.zshrc
+   ```
+   Or simply open a new terminal.
+5. Run it from anywhere:
+   ```bash
+   xssconan
+   ```
+
+Manual install (alternative)
 
 ```bash
-pip install requests rich InquirerPy
-# optional, for DOM mode:
+git clone https://github.com/securityprojects99/XSSConan.git
+cd XSSConan
+pip install -r requirements.txt
+python xssconan.py
+```
+
+Optional — DOM XSS mode (Playwright)
+
+```bash
 pip install playwright
 python -m playwright install chromium
 ```
 
-## Usage
+If the installer used a venv:
 
 ```bash
-python xssconan.py
+.venv/bin/python -m playwright install chromium
 ```
+
+Usage
+
+```bash
+xssconan
+```
+
+If the alias is not active yet, run python xssconan.py directly.
 
 Flow:
 
 1. Read and accept the usage warning (required — the tool exits if declined).
-2. Select **"Start XSS Scan"** from the main menu.
-3. Choose a mode: **Reflected**, **Stored**, or **DOM**.
+2. Select "Start XSS Scan" from the main menu.
+3. Choose a mode: Reflected, Stored, or DOM.
 4. Follow the interactive prompts for the chosen mode (details below).
 5. Scan results are displayed in a table along with a summary verdict.
 
-### Reflected Mode
+Reflected Mode
 
 Prompts:
-- Target URL
-- Method (`GET`/`POST`)
-- Parameter to test
-- Cookie (optional)
-- Payload category to use
-- Callback URL / Redirect URL (if the chosen category requires it)
 
-The tool sends each payload through the given parameter, then checks whether it is reflected back in the response and in which context (e.g. inside an HTML attribute or a `<script>` block), along with a suggested breakout payload.
+· Target URL
+· Method (GET/POST)
+· Parameter to test
+· Cookie (optional)
+· Payload category to use
+· Callback URL / Redirect URL (if the chosen category requires it)
 
-### Stored Mode
+The tool sends each payload through the given parameter, then checks whether it is reflected back in the response and in which context (e.g. inside an HTML attribute or a <script> block), along with a suggested breakout payload.
+
+Stored Mode
 
 Prompts:
-- Submit URL (the endpoint that stores the data, e.g. a comment form)
-- Submit method (`POST`/`GET`) and the field/param name
-- Trigger URL (the page that displays the stored data, e.g. a comment list page)
-- Cookie (optional, for session)
-- Payload category
 
-Flow: submit the payload to `submit_url` → wait briefly → GET `trigger_url` → check whether the payload appears on the trigger page.
+· Submit URL (the endpoint that stores the data, e.g. a comment form)
+· Submit method (POST/GET) and the field/param name
+· Trigger URL (the page that displays the stored data, e.g. a comment list page)
+· Cookie (optional, for session)
+· Payload category
 
-### DOM Mode
+Flow: submit the payload to submit_url → wait briefly → GET trigger_url → check whether the payload appears on the trigger page.
 
-Requires `playwright` plus an installed Chromium browser. Prompts:
-- Target URL
-- Parameter name (also used as the `#fragment`)
-- Cookie (optional)
-- Payload category
+DOM Mode
 
-Each payload is opened in a headless browser; the tool listens for `alert()`/`confirm()`/`prompt()` dialogs and console errors to detect JavaScript execution.
+Requires playwright plus an installed Chromium browser. Prompts:
 
-## Notes on Callback & Redirect
+· Target URL
+· Parameter name (also used as the #fragment)
+· Cookie (optional)
+· Payload category
+
+Each payload is opened in a headless browser; the tool listens for alert()/confirm()/prompt() dialogs and console errors to detect JavaScript execution.
+
+Notes on Callback & Redirect
 
 Some payload categories use placeholders that are automatically substituted during a scan:
-- `{CB}` → replaced with the **Callback URL** you provide (used by `Cookie Stealer` and `Keylogger`, typically pointing to a listener/webhook you control, such as Burp Collaborator, webhook.site, or your own server).
-- `{RD}` → replaced with the **Redirect URL** (used by the `Redirect` category).
 
-## Disclaimer
+· {CB} → replaced with the Callback URL you provide (used by Cookie Stealer and Keylogger, typically pointing to a listener/webhook you control, such as Burp Collaborator, webhook.site, or your own server).
+· {RD} → replaced with the Redirect URL (used by the Redirect category).
+
+Uninstall
+
+Remove the alias block from ~/.bashrc or ~/.zshrc:
+
+```bash
+# >>> XSSConan alias >>>
+alias xssconan='...'
+# <<< XSSConan alias <<<
+```
+
+Remove the venv (if it was created during setup):
+
+```bash
+rm -rf .venv
+```
+
+Troubleshooting
+
+Problem Solution
+xssconan: command not found Run source ~/.bashrc or open a new terminal
+pip install fails (PEP 668) Setup.py automatically falls back to venv — just run python setup.py again
+DOM mode error playwright not found pip install playwright && python -m playwright install chromium
+Install on Termux fails (Chromium) Run DOM mode on a PC/VPS
+
+Disclaimer
 
 This project is built for educational purposes and legitimate security testing (e.g. in your own lab, CTFs, or pentests/bug bounties with written authorization). The author is not responsible for any misuse of this tool against systems you do not own or do not have permission to test.
