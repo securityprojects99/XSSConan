@@ -169,7 +169,7 @@ def show_banner():
         box=box.ASCII,
         padding=(0, 1),
         title="[bold yellow]XSS SCANNER[/]",
-        subtitle="[dim]v4.0 - Made By Ken[/]",
+        subtitle="[dim]v4.0 - Made By SecurityProjects99[/]",
     )
     console.print(panel)
 
