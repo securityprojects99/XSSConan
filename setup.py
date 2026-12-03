@@ -1,52 +1,116 @@
 #!/usr/bin/env python3
 """
 XSSConan Setup Script
----------------------
-- Install dependencies dari requirements.txt
-- Jika gagal -> buat venv, install ulang di venv
-- Simpan alias `xssconan` ke ~/.bashrc / ~/.zshrc
-- Setelah setup, jalankan `xssconan` dari mana saja
+- Install dependencies from requirements.txt
+- If it fails -> create a venv and install inside it
+- Add `xssconan` alias to ~/.bashrc / ~/.zshrc
 """
 
 import os
 import sys
-import subprocess
+import shutil
 import platform
+import subprocess
+from datetime import datetime
 from pathlib import Path
 
 # ============================================================
-# Konfigurasi
+# Rich (fallback to plain print if not installed yet)
 # ============================================================
-PROJECT_DIR = Path(__file__).resolve().parent
-SCRIPT_PATH = PROJECT_DIR / "xssconan.py"
+try:
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.text import Text
+    from rich.align import Align
+    from rich.rule import Rule
+    from rich import box
+    console = Console()
+    HAS_RICH = True
+except ImportError:
+    HAS_RICH = False
+
+    class _FakeConsole:
+        def print(self, *a, **k):
+            for x in a:
+                print(x)
+    console = _FakeConsole()
+
+
+# ============================================================
+# Config
+# ============================================================
+PROJECT_DIR  = Path(__file__).resolve().parent
+SCRIPT_PATH  = PROJECT_DIR / "xssconan.py"
 REQUIREMENTS = PROJECT_DIR / "requirements.txt"
-VENV_DIR = PROJECT_DIR / ".venv"
-ALIAS_NAME = "xssconan"
+VENV_DIR     = PROJECT_DIR / ".venv"
+ALIAS_NAME   = "xssconan"
 
-# Warna ANSI (biar output enak dilihat)
-GREEN = "\033[92m"
-YELLOW = "\033[93m"
-RED = "\033[91m"
-CYAN = "\033[96m"
-BOLD = "\033[1m"
-RESET = "\033[0m"
+# ============================================================
+# Banner
+# ============================================================
+ASCII_BANNER = r"""
+ _  _ ___ ___   ___ ___  _  _   _   _  _
+| || / __/ __| / __/ _ \| \| | /_\ | \| |
+| __ \__ \__ \| (_| (_) | .` |/ _ \| .` |
+|_||_|___/___/ \___\___/|_|\_/_/ \_\_|\_|
+"""
+
+SUBTITLE = "Setup & Installer v4.0 (auto venv fallback + shell alias)"
 
 
-def log(msg, color=RESET):
-    print(f"{color}{msg}{RESET}")
+def show_banner():
+    if HAS_RICH:
+        banner_text = Text(ASCII_BANNER, style="bold cyan", justify="center")
+        subtitle    = Text(SUBTITLE, style="bold magenta", justify="center")
+        panel = Panel(
+            Align.center(banner_text + subtitle),
+            border_style="bold cyan",
+            box=box.ASCII,
+            padding=(0, 1),
+            title="[bold yellow]XSS SCANNER SETUP[/]",
+            subtitle="[dim]v4.0 - Made By SecurityProject99[/]",
+        )
+        console.print(panel)
+    else:
+        print(ASCII_BANNER)
+        print(SUBTITLE)
+        print("=" * 50)
 
 
-def banner():
-    print(f"""{CYAN}{BOLD}
-    ╔══════════════════════════════════════════╗
-    ║        XSSConan Setup v4.0               ║
-    ║   Advanced XSS Scanner Installer         ║
-    ╚══════════════════════════════════════════╝
-    {RESET}""")
+def show_time():
+    now = datetime.now().strftime("%A, %d %B %Y  |  %H:%M:%S")
+    if HAS_RICH:
+        text = Text(f"[TIME] {now}", justify="center", style="bold white")
+        console.print(Panel(text, border_style="bold yellow", box=box.ASCII))
+    else:
+        print(f"[TIME] {now}")
+
+
+def log(msg, style="bold white"):
+    if HAS_RICH:
+        console.print(f"[{style}]{msg}[/]")
+    else:
+        print(msg)
+
+
+def log_ok(msg):
+    log(f"[+] {msg}", "bold green")
+
+
+def log_warn(msg):
+    log(f"[!] {msg}", "bold yellow")
+
+
+def log_err(msg):
+    log(f"[x] {msg}", "bold red")
+
+
+def log_info(msg):
+    log(f"[*] {msg}", "bold cyan")
 
 
 # ============================================================
-# Deteksi Shell
+# Shell detection
 # ============================================================
 def detect_shell_rc():
     shell = os.environ.get("SHELL", "")
@@ -56,28 +120,22 @@ def detect_shell_rc():
         return home / ".zshrc", "zsh"
     elif "bash" in shell:
         rc = home / ".bashrc"
-        if platform.system() == "Darwin":  # macOS pakai .bash_profile
+        if platform.system() == "Darwin":
             bp = home / ".bash_profile"
             if bp.exists():
                 return bp, "bash"
         return rc, "bash"
-    else:
-        # Fallback ke .bashrc
-        return home / ".bashrc", "unknown"
+    return home / ".bashrc", "unknown"
 
 
 # ============================================================
-# Helper: jalankan command
+# Helper: subprocess
 # ============================================================
 def run(cmd, cwd=None):
-    """Jalankan command, kembalikan (success, output)."""
     try:
         result = subprocess.run(
-            cmd,
-            cwd=cwd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
+            cmd, cwd=cwd,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
         return result.returncode == 0, result.stdout.strip()
     except FileNotFoundError:
@@ -87,199 +145,210 @@ def run(cmd, cwd=None):
 
 
 # ============================================================
-# Cek pip & requirements
+# Requirements
 # ============================================================
 def ensure_requirements():
     if not REQUIREMENTS.exists():
-        log(f"[!] requirements.txt tidak ditemukan, membuat default...", YELLOW)
-        REQUIREMENTS.write_text(
-            "requests\nrich\nInquirerPy\n"
-        )
-    log(f"[+] requirements.txt: {REQUIREMENTS}", GREEN)
+        log_warn("requirements.txt not found, creating default...")
+        REQUIREMENTS.write_text("requests>=2.28.0\nrich>=13.0.0\nInquirerPy>=0.3.4\n")
+    log_ok(f"requirements.txt: {REQUIREMENTS}")
 
 
 def pip_install(python_exe, args):
-    """Coba install dengan python -m pip. Kembalikan True jika sukses."""
     cmd = [python_exe, "-m", "pip", "install"] + args
-    log(f"[*] Menjalankan: {' '.join(cmd)}", CYAN)
+    log_info(f"Running: {' '.join(cmd)}")
     ok, out = run(cmd)
     if not ok:
-        # Coba --user sebagai fallback kedua
-        log(f"[!] Gagal. Mencoba dengan --user...", YELLOW)
-        cmd_user = cmd + ["--user"]
-        ok, out = run(cmd_user)
+        log_warn("Failed. Retrying with --user...")
+        ok, out = run(cmd + ["--user"])
     if not ok:
-        log(out[-1000:], RED)
+        log_err(out[-800:])
     return ok
 
 
 # ============================================================
-# Mode 1: install langsung ke Python global
+# Step 1: install globally
 # ============================================================
 def install_global():
-    log("\n[1/3] Mencoba install dependencies ke Python global...", BOLD)
+    if HAS_RICH:
+        console.print(Rule("[bold cyan]STEP 1/3 - Install dependencies (global)[/]", style="cyan"))
+    else:
+        print("STEP 1/3 - Install dependencies (global)")
+
     ok = pip_install(sys.executable, ["-r", str(REQUIREMENTS)])
     if ok:
-        log("[+] Dependencies berhasil diinstall di Python global.", GREEN)
-        return sys.executable, None  # None = tidak pakai venv
-    log("[!] Install global gagal. Beralih ke venv...", YELLOW)
-    return None, None
+        log_ok("Dependencies installed in global Python.")
+        return sys.executable
+    log_warn("Global install failed. Falling back to venv...")
+    return None
 
 
 # ============================================================
-# Mode 2: buat venv & install di dalamnya
+# Step 2: fallback to venv
 # ============================================================
 def install_venv():
-    log("\n[2/3] Membuat virtual environment...", BOLD)
+    if HAS_RICH:
+        console.print(Rule("[bold magenta]STEP 2/3 - Creating virtual environment[/]", style="magenta"))
+    else:
+        print("STEP 2/3 - Creating virtual environment")
 
     if VENV_DIR.exists():
-        log(f"[*] Venv sudah ada di {VENV_DIR}, menghapus ulang...", YELLOW)
-        import shutil
+        log_warn(f"Existing venv found at {VENV_DIR}, removing...")
         shutil.rmtree(VENV_DIR, ignore_errors=True)
 
     ok, out = run([sys.executable, "-m", "venv", str(VENV_DIR)])
     if not ok:
-        log(f"[✗] Gagal membuat venv: {out}", RED)
+        log_err(f"Failed to create venv: {out}")
         return None
 
-    # Path python di dalam venv
-    if platform.system() == "Windows":
-        venv_python = VENV_DIR / "Scripts" / "python.exe"
-    else:
-        venv_python = VENV_DIR / "bin" / "python"
+    venv_python = (VENV_DIR / "Scripts" / "python.exe"
+                   if platform.system() == "Windows"
+                   else VENV_DIR / "bin" / "python")
 
     if not venv_python.exists():
-        log("[✗] Python venv tidak ditemukan setelah pembuatan venv.", RED)
+        log_err("Venv python not found after creation.")
         return None
 
-    log(f"[+] Venv dibuat: {VENV_DIR}", GREEN)
-    log("[*] Menginstall dependencies di venv...", CYAN)
-
-    # Upgrade pip dulu
+    log_ok(f"Venv created: {VENV_DIR}")
+    log_info("Upgrading pip & installing dependencies inside venv...")
     run([str(venv_python), "-m", "pip", "install", "--upgrade", "pip"])
 
     ok = pip_install(str(venv_python), ["-r", str(REQUIREMENTS)])
     if not ok:
-        log("[✗] Install dependencies di venv juga gagal. Cek koneksi internet / pip.", RED)
+        log_err("Installing dependencies inside venv also failed. Check network/pip.")
         return None
 
-    log("[+] Dependencies berhasil diinstall di venv.", GREEN)
+    log_ok("Dependencies installed inside venv.")
     return str(venv_python)
 
 
 # ============================================================
-# Mode 3: tambahkan alias ke rc file
+# Step 3: add alias to shell rc
 # ============================================================
-def add_alias(python_exe, use_venv):
-    log("\n[3/3] Menambahkan alias ke shell config...", BOLD)
-    rc_file, shell_name = detect_shell_rc()
-
-    log(f"[*] Shell terdeteksi : {shell_name}", CYAN)
-    log(f"[*] File config      : {rc_file}", CYAN)
-
-    # Buat command alias
-    if use_venv:
-        # Pakai venv python
-        alias_cmd = f"alias {ALIAS_NAME}='{python_exe} {SCRIPT_PATH}'"
+def add_alias(python_exe):
+    if HAS_RICH:
+        console.print(Rule("[bold yellow]STEP 3/3 - Adding alias to shell[/]", style="yellow"))
     else:
-        alias_cmd = f"alias {ALIAS_NAME}='{python_exe} {SCRIPT_PATH}'"
+        print("STEP 3/3 - Adding alias to shell")
 
-    # Marker untuk deteksi duplikat
-    marker = f"# >>> XSSConan alias >>>"
-    end_marker = f"# <<< XSSConan alias <<<"
+    rc_file, shell_name = detect_shell_rc()
+    log_info(f"Detected shell   : {shell_name}")
+    log_info(f"Config file      : {rc_file}")
 
-    # Baca isi file
+    alias_cmd = f"alias {ALIAS_NAME}='{python_exe} {SCRIPT_PATH}'"
+    marker     = "# >>> XSSConan alias >>>"
+    end_marker = "# <<< XSSConan alias <<<"
+
     try:
         content = rc_file.read_text() if rc_file.exists() else ""
     except Exception as e:
-        log(f"[!] Tidak bisa membaca {rc_file}: {e}", YELLOW)
+        log_warn(f"Cannot read {rc_file}: {e}")
         content = ""
 
-    # Hapus blok lama jika ada (idempotent)
     if marker in content:
-        log("[*] Blok alias lama ditemukan, mengganti...", YELLOW)
+        log_warn("Existing alias block found, replacing...")
         before = content.split(marker)[0]
         after_parts = content.split(end_marker)
         after = after_parts[1] if len(after_parts) > 1 else ""
         content = before + after
 
-    block = (
-        f"\n{marker}\n"
-        f"{alias_cmd}\n"
-        f"{end_marker}\n"
-    )
+    block = f"\n{marker}\n{alias_cmd}\n{end_marker}\n"
 
     try:
         with open(rc_file, "a") as f:
             f.write(block)
-        log(f"[+] Alias ditambahkan ke {rc_file}", GREEN)
+        log_ok(f"Alias added to {rc_file}")
+        return True
     except Exception as e:
-        log(f"[✗] Gagal menulis ke {rc_file}: {e}", RED)
-        log(f"    Tambahkan manual baris berikut:\n    {alias_cmd}", YELLOW)
+        log_err(f"Failed to write to {rc_file}: {e}")
+        log_warn(f"Add the following line manually:\n    {alias_cmd}")
         return False
 
-    return True
+
+# ============================================================
+# Summary
+# ============================================================
+def show_summary(alias_ok, use_venv, python_exe):
+    if HAS_RICH:
+        console.print()
+        console.print(Rule("[bold green]SETUP COMPLETE[/]", style="green"))
+
+        if alias_ok:
+            rc_name = detect_shell_rc()[0].name
+            body = Text.from_markup(
+                f"[bold white]Activate the alias (once only):[/]\n"
+                f"  [bold yellow]source ~/{rc_name}[/]\n"
+                f"  [dim]or simply open a new terminal[/]\n\n"
+                f"[bold white]Then run it from anywhere:[/]\n"
+                f"  [bold green]{ALIAS_NAME}[/]\n"
+            )
+            if use_venv:
+                body.append(f"\n[dim](using venv: {VENV_DIR})[/]", style="")
+            console.print(Panel(
+                body, border_style="bold green", box=box.ASCII,
+                title="[bold green]NEXT STEPS[/]", padding=(1, 2),
+            ))
+        else:
+            console.print(Panel(
+                Text.from_markup(
+                    f"[bold yellow]Alias could not be added. Run manually:[/]\n\n"
+                    f"  [bold cyan]{python_exe} {SCRIPT_PATH}[/]"
+                ),
+                border_style="bold yellow", box=box.ASCII,
+                title="[bold yellow]MANUAL RUN[/]",
+            ))
+    else:
+        print("SETUP COMPLETE")
+        if alias_ok:
+            rc_name = detect_shell_rc()[0].name
+            print(f"Run: source ~/{rc_name}  (or open a new terminal)")
+            print(f"Then use: {ALIAS_NAME}")
+        else:
+            print(f"Run manually: {python_exe} {SCRIPT_PATH}")
 
 
 # ============================================================
 # Main
 # ============================================================
 def main():
-    banner()
+    show_banner()
+    show_time()
 
-    # Validasi script utama
     if not SCRIPT_PATH.exists():
-        log(f"[✗] File utama tidak ditemukan: {SCRIPT_PATH}", RED)
-        log("    Pastikan setup.py berada di folder yang sama dengan xssconan.py", YELLOW)
+        log_err(f"Main script not found: {SCRIPT_PATH}")
+        log_warn("Make sure setup.py is in the same folder as xssconan.py")
         sys.exit(1)
 
-    log(f"[+] Project dir : {PROJECT_DIR}", GREEN)
-    log(f"[+] Script      : {SCRIPT_PATH.name}", GREEN)
-    log(f"[+] Python      : {sys.version.split()[0]} ({sys.executable})", GREEN)
+    log_info(f"Project dir : {PROJECT_DIR}")
+    log_info(f"Script      : {SCRIPT_PATH.name}")
+    log_info(f"Python      : {sys.version.split()[0]} ({sys.executable})")
+    console.print()
 
     ensure_requirements()
 
-    # --- Step 1: coba install global ---
-    python_exe, _ = install_global()
+    # Step 1
+    python_exe = install_global()
     use_venv = False
 
-    # --- Step 2: fallback ke venv ---
+    # Step 2
     if python_exe is None:
         python_exe = install_venv()
         use_venv = True
         if python_exe is None:
-            log("\n[✗] Setup gagal: tidak bisa install dependencies.", RED)
-            log("    Coba manual:  pip install -r requirements.txt", YELLOW)
+            log_err("Setup failed: dependencies could not be installed.")
+            log_warn("Try manually:  pip install -r requirements.txt")
             sys.exit(1)
 
-    # --- Step 3: alias ---
-    alias_ok = add_alias(python_exe, use_venv)
+    # Step 3
+    alias_ok = add_alias(python_exe)
 
-    # --- Ringkasan ---
-    log("\n" + "=" * 50, BOLD)
-    log("  SETUP SELESAI", GREEN + BOLD)
-    log("=" * 50, BOLD)
-    if alias_ok:
-        shell_name = detect_shell_rc()[1]
-        rc_name = detect_shell_rc()[0].name
-        log(f"\n  Jalankan perintah berikut untuk mengaktifkan alias:", CYAN)
-        log(f"      source ~/{rc_name}", YELLOW + BOLD)
-        log(f"  atau buka terminal baru.", YELLOW)
-        log(f"\n  Setelah itu jalankan dari mana saja:", CYAN)
-        log(f"      {ALIAS_NAME}", GREEN + BOLD)
-    else:
-        log(f"\n  Alias gagal ditambahkan. Jalankan manual:", YELLOW)
-        log(f"      {python_exe} {SCRIPT_PATH}", YELLOW)
-
-    if use_venv:
-        log(f"\n  (Menggunakan venv di: {VENV_DIR})", CYAN)
-
-    log("")
+    # Summary
+    show_summary(alias_ok, use_venv, python_exe)
 
 
 if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        log("\n[!] Dibatalkan oleh user.", YELLOW)
+        log_err("Cancelled by user.")
         sys.exit(130)
